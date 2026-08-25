@@ -202,9 +202,16 @@ func (l *Lease) Close() error {
 }
 
 func (l *Lease) Commit() error {
+	// Committing releases the resource lease the same way Close does; the
+	// shared once guarantees the decrement happens exactly once regardless of
+	// which path runs, so committed captions do not leak their slots.
+	l.once.Do(func() {
+		l.tracker.mu.Lock()
+		l.tracker.active--
+		l.tracker.mu.Unlock()
+	})
 	l.tracker.mu.Lock()
 	defer l.tracker.mu.Unlock()
 	l.tracker.committed = append(l.tracker.committed, l.id)
-	l.once.Do(func() {})
 	return nil
 }
