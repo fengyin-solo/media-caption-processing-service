@@ -100,7 +100,11 @@ func (s *JobStore) Apply(job model.DeliveryJob) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	current, ok := s.jobs[job.ID]
-	if ok && job.Version == current.Version {
+	if ok && job.Version <= current.Version {
+		// State only ever moves forward: a write carrying a version that is
+		// not strictly newer than the stored version is rejected. This keeps
+		// a late callback from an earlier attempt (an older version) from
+		// regressing an already-terminal state back to "running".
 		return false
 	}
 	s.jobs[job.ID] = job

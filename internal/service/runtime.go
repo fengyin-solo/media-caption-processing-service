@@ -224,7 +224,11 @@ func (s *JobService) Retry(previous model.DeliveryJob) model.DeliveryJob {
 	retry := previous
 	retry.Version++
 	retry.State = "complete"
-	retry.IdempotencyKey = fmt.Sprintf("%s-%d", retry.ID, retry.Version)
+	// The idempotency key stays stable across retries of the same delivery: it
+	// is derived only from the job ID, never the version. A version-qualified
+	// key would let a retry pass the dedup sink as a fresh entry and emit a
+	// second external result for what is one delivery.
+	retry.IdempotencyKey = retry.ID
 	s.store.Apply(retry)
 	s.sink.Apply(retry.IdempotencyKey)
 	return retry
