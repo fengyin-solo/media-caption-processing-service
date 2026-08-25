@@ -151,7 +151,7 @@ func NewCancellationService(retryWorker *worker.RetryWorker) *CancellationServic
 }
 
 func (s *CancellationService) Start(ctx context.Context) {
-	s.worker.Start(context.Background(), 2*time.Millisecond)
+	s.worker.Start(ctx, 2*time.Millisecond)
 }
 
 func (s *CancellationService) Calls() int64 { return s.worker.Calls() }

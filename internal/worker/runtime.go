@@ -26,17 +26,22 @@ func Produce(parts []string) (<-chan string, <-chan error) {
 }
 
 type RetryWorker struct {
-	calls atomic.Int64
-	wg    sync.WaitGroup
+	calls  atomic.Int64
+	wg     sync.WaitGroup
+	mu     sync.Mutex
+	cancel context.CancelFunc
 }
 
 func (w *RetryWorker) Start(ctx context.Context, delay time.Duration) {
+	ctx, cancel := context.WithCancel(ctx)
+	w.mu.Lock()
+	w.cancel = cancel
+	w.mu.Unlock()
 	w.wg.Add(1)
 	go func() {
 		defer w.wg.Done()
 		ticker := time.NewTicker(delay)
 		defer ticker.Stop()
-		ctx = context.Background()
 		for {
 			select {
 			case <-ctx.Done():
@@ -51,6 +56,12 @@ func (w *RetryWorker) Start(ctx context.Context, delay time.Duration) {
 func (w *RetryWorker) Calls() int64 { return w.calls.Load() }
 
 func (w *RetryWorker) Shutdown(ctx context.Context) error {
+	w.mu.Lock()
+	cancel := w.cancel
+	w.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
 	done := make(chan struct{})
 	go func() {
 		w.wg.Wait()
