@@ -147,7 +147,12 @@ func (s *SnapshotStore) List() []*model.Track {
 	defer s.mu.RUnlock()
 	result := make([]*model.Track, 0, len(s.tracks))
 	for _, track := range s.tracks {
-		result = append(result, track)
+		// Return deep copies so callers cannot mutate the stored track, and
+		// later writes (e.g. UpdateLanguage) cannot reach a snapshot already
+		// handed out. Mirrors the isolation in TrackCache.Get.
+		copyTrack := *track
+		copyTrack.Segments = model.CloneSegments(track.Segments)
+		result = append(result, &copyTrack)
 	}
 	return result
 }
